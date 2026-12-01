@@ -106,6 +106,14 @@ svg.spark{width:100%;height:38px;display:block}
 .l10t th,.l10t td{position:static;padding:5px 4px;border-bottom:1px solid var(--line);text-align:right;background:none;cursor:default}
 .l10t th:first-child,.l10t td:first-child{text-align:left}
 .l10t td.hit{color:var(--accent);font-weight:700}
+.tteam td,.tteam th{padding:8px 10px}
+.tteam th.grp,.tteam td.grp{border-left:1px solid var(--line)}
+.tteam thead tr:first-child th{position:static;text-align:center;color:var(--ink);cursor:default;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.tteam thead tr:nth-child(2) th{top:0}
+.tteam td.hi{color:var(--accent);font-weight:700}
+.tline{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
+.tline b{color:var(--ink);font-variant-numeric:tabular-nums}
+.tline span{background:var(--soft);border-radius:6px;padding:2px 8px}
 @media (max-width:560px){.count{margin-left:0;width:100%}.tabs button{padding:8px 12px}}
 </style>
 
@@ -135,6 +143,16 @@ svg.spark{width:100%;height:38px;display:block}
       <button type="button" data-s="7" aria-pressed="false">Assistências</button>
     </div>
     <div class="hotlist" id="hotlist"></div>
+  </section>
+
+  <section aria-label="Pontos por time" style="display:grid;gap:12px">
+    <h3 class="sec">Pontos por time <small>médias por jogo em casa, fora e no geral</small></h3>
+    <div class="hot-tabs" id="tper" role="group" aria-label="Período dos times">
+      <button type="button" data-p="s" aria-pressed="true">Temporada</button>
+      <button type="button" data-p="l10" aria-pressed="false">Últimos 10 jogos</button>
+    </div>
+    <div class="tablebox" style="max-height:none"><table class="tteam" id="ttbl"><thead></thead><tbody></tbody></table></div>
+    <p class="hint" style="margin:0">Feitos = pontos que o time marcou · Sofridos = pontos do adversário · Total = soma dos dois times no jogo. Em laranja, os 5 maiores de cada coluna. Nos últimos 10 jogos, casa e fora dividem esses mesmos 10 jogos.</p>
   </section>
 
   <p class="hint" id="hint" style="margin:8px 0 0"></p>
@@ -180,7 +198,7 @@ const addTs=s=>{if(!s)return s;const den=2*(s.fga+0.44*s.fta);s.ts=den>0?s.pts/d
 fetch("data.json").then(r=>r.json()).then(d=>{
   d.cur.forEach(p=>{addTs(p);if(p.l10)addTs(p.l10)});d.prev.forEach(addTs);D=d;
   if(d.updated){const[a,b,c]=d.updated.split("-");$("upd").textContent=`${c}/${b}/${a}`;HINTS.cur=`Médias da temporada atual, até ${c}/${b}/${a}.`}
-  setView("cur");renderGames();renderHot();
+  setView("cur");renderGames();renderHot();renderTeams();
 }).catch(()=>{$("count").textContent="Não foi possível carregar os dados. Recarregue a página."});
 
 function rows(){ // devolve [{p, s(stats do período), base(stats da temporada p/ comparar)}]
@@ -295,6 +313,31 @@ document.querySelector(".hot-tabs").addEventListener("click",e=>{const b=e.targe
 $("hotlist").addEventListener("click",openFrom);
 $("hotlist").addEventListener("keydown",e=>{if(e.key==="Enter")openFrom(e)});
 
+/* ---- Times: médias de pontos ---- */
+const nb=v=>v==null?"—":fx(v);
+function gameLine(g){
+  const T=D.teams;if(!T||!T[g.a]||!T[g.h])return"";
+  const a=T[g.a],h=T[g.h];
+  return`<div class="tline" title="Média de pontos por jogo: visitante jogando fora, mandante jogando em casa">
+   <span>${g.a} fora <b>${nb(a.s.away.pf)}</b> · últ.10 <b>${nb(a.l10.all.pf)}</b></span>
+   <span>${g.h} em casa <b>${nb(h.s.home.pf)}</b> · últ.10 <b>${nb(h.l10.all.pf)}</b></span>
+   <span>Total médio <b>${nb(((a.s.away.tot||0)+(h.s.home.tot||0))/2)}</b></span></div>`;
+}
+let tPer="s",tSort="all.pf",tAsc=false;
+function renderTeams(){
+  const T=D.teams;if(!T){$("ttbl").closest("section").hidden=true;return}
+  const grp=[["pf","Pontos feitos"],["pa","Pontos sofridos"],["tot","Total do jogo"]],loc=[["all","Geral"],["home","Casa"],["away","Fora"]];
+  $("ttbl").tHead.innerHTML=`<tr><th></th><th></th>${grp.map(g=>`<th colspan="3" class="grp">${g[1]}</th>`).join("")}</tr>
+   <tr><th data-k="tm" tabindex="0" class="${tSort==="tm"?"on"+(tAsc?" asc":""):""}">Time</th><th data-k="all.w" tabindex="0" class="${tSort==="all.w"?"on"+(tAsc?" asc":""):""}">V-D</th>${grp.map(g=>loc.map((l,i)=>{const k=l[0]+"."+g[0];return`<th data-k="${k}" tabindex="0" class="${i===0?"grp ":""}${tSort===k?"on"+(tAsc?" asc":""):""}">${l[1]}</th>`}).join("")).join("")}</tr>`;
+  const get=(t,k)=>{if(k==="tm")return TEAMS[t]||t;const[a,b]=k.split(".");const v=T[t][tPer][a];return b==="w"?(v.g?v.w/v.g:0):v[b]};
+  const ids=Object.keys(T).sort((x,y)=>{const a=get(x,tSort),b=get(y,tSort);if(typeof a==="string")return tAsc?a.localeCompare(b):b.localeCompare(a);return((a??-1)-(b??-1))*(tAsc?1:-1)});
+  const top={};grp.forEach(g=>loc.forEach(l=>{const k=l[0]+"."+g[0];top[k]=new Set(Object.keys(T).filter(t=>T[t][tPer][l[0]][g[0]]!=null).sort((x,y)=>T[y][tPer][l[0]][g[0]]-T[x][tPer][l[0]][g[0]]).slice(0,5))}));
+  $("ttbl").tBodies[0].innerHTML=ids.map(t=>{const p=T[t][tPer];return`<tr style="cursor:default"><td><div class="pl"><b>${TEAMS[t]||t}</b><small>${t}</small></div></td><td>${p.all.w}-${p.all.g-p.all.w}</td>${grp.map(g=>loc.map((l,i)=>{const k=l[0]+"."+g[0];return`<td class="${i===0?"grp ":""}${top[k].has(t)?"hi":""}">${nb(p[l[0]][g[0]])}${l[0]!=="all"?`<span class="d eq">${p[l[0]].g} j</span>`:""}</td>`}).join("")).join("")}</tr>`}).join("");
+}
+document.getElementById("tper").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;tPer=b.dataset.p;document.querySelectorAll("#tper button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderTeams()});
+document.getElementById("ttbl").tHead.addEventListener("click",e=>{const th=e.target.closest("th[data-k]");if(!th)return;const k=th.dataset.k;if(k===tSort)tAsc=!tAsc;else{tSort=k;tAsc=k==="tm"}renderTeams()});
+document.getElementById("ttbl").tHead.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.click()}});
+
 function renderGames(){
   const [y,m,d]=D.gamesDate.split("-");$("gdate").textContent=`${d}/${m}/${y} · horário de Brasília`;
   const teamBlock=tm=>{
@@ -307,7 +350,7 @@ function renderGames(){
   const nx=new Date(Date.UTC(+y,+m-1,+d+1)),next=`${String(nx.getUTCDate()).padStart(2,"0")}/${String(nx.getUTCMonth()+1).padStart(2,"0")}`;
   if(!D.games.length){$("games").innerHTML=`<p class="empty">Não há jogos da NBA marcados para hoje.</p>`;return}
   $("games").innerHTML=D.games.map(g=>`<div class="game"><div class="gh"><span class="mt">${g.a} <small>${g.ar}</small> @ ${g.h} <small>${g.hr}</small></span><span class="time">${g.t}${/^0[0-5]/.test(g.t)?` (${next})`:""}</span></div>
-    <div class="hp">${teamBlock(g.a)}${teamBlock(g.h)}</div></div>`).join("");
+    <div class="hp">${teamBlock(g.a)}${teamBlock(g.h)}</div>${gameLine(g)}</div>`).join("");
 }
 $("games").addEventListener("click",openFrom);
 $("games").addEventListener("keydown",e=>{if(e.key==="Enter")openFrom(e)});
