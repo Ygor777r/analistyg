@@ -179,6 +179,93 @@ svg.spark{width:100%;height:38px;display:block}
   </div>
 </div>
 
+<style>
+.dz{border-top:2px solid var(--line);padding-top:28px}
+.dz-head p{margin:4px 0 0;color:var(--muted);max-width:90ch}
+.dz-warn{background:var(--accent-soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px;display:grid;gap:4px}
+.dz-game{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:12px;min-width:0}
+.dz-game h4{font-family:var(--head);font-size:1.1rem;margin:0;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.dz-game h4 small{font-family:var(--body);font-weight:400;font-size:12px;color:var(--muted)}
+.dz-side{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:4px 0 -4px}
+.dz-side.up{color:var(--up)} .dz-side.down{color:var(--down)}
+.dz-t{overflow-x:auto}
+.dz-t table{font-size:13px}
+.dz-t th,.dz-t td{position:static;padding:7px 8px;cursor:default;background:none}
+.dz-t th:first-child,.dz-t td:first-child{position:static}
+.dz-t tbody tr{cursor:default;background:none}
+.dz-t tbody tr:hover{background:var(--soft)}
+.dz-t td.big{font-weight:700}
+.dz-t .gap.up{color:var(--up);font-weight:700} .dz-t .gap.down{color:var(--down);font-weight:700}
+.dz-t .tag{font-size:10px;font-weight:700;color:var(--down);margin-left:4px}
+.dz-alert{font-size:12px;color:var(--muted);display:grid;gap:2px}
+.dz-alert b{color:var(--ink)}
+</style>
+<div class="wrap" style="padding-top:0">
+<section class="dz" aria-labelledby="dzh" style="display:grid;gap:16px">
+  <div class="dz-head">
+    <h3 class="sec" id="dzh">Linhas desajustadas do 99play <small id="dzdate"></small></h3>
+    <p>Linhas de jogador do 99play (pontos, rebotes, assistências, bolas de 3 e PRA = pontos+rebotes+assistências) comparadas com os últimos 10 jogos de cada jogador. Só aparecem as linhas em que a frequência real se afasta <b>20 pontos percentuais ou mais</b> da probabilidade que a casa atribui (já sem a margem). As demais estão próximas do desempenho recente.</p>
+  </div>
+  <div class="dz-warn">
+    <div><b>Como ler:</b> "Passou" = em quantos dos últimos jogos o jogador ficou <i>acima</i> da linha · "Casa" = chance do Mais segundo as odds, sem a margem · "Dif." = Passou % − Casa %.</div>
+    <div>Comparação estatística, não recomendação de aposta. Amostra de no máximo 10 jogos, sem checagem de lesões do dia; a margem do site fica entre 5% e 8%. O 99play (licença de Curaçao) não é autorizado no Brasil (.bet.br).</div>
+  </div>
+  <div class="games" id="dzgames" style="grid-template-columns:1fr"><p class="empty">Carregando linhas…</p></div>
+  <div class="foot"><div id="dzsrc">Linhas e odds: 99play, coletadas uma vez por dia. Últimos jogos: os mesmos dados do NBA.com usados no resto da página. Mediana = valor do meio, menos afetado por um jogo fora da curva.</div></div>
+</section>
+</div>
+<script>
+(()=>{
+const MK={PTS:["Pontos",[5]],REB:["Rebotes",[6]],AST:["Assistências",[7]],"3PM":["Bolas de 3",[8]],PRA:["PRA",[5,6,7]]};
+const LIM=20;
+const el=document.getElementById("dzgames");
+const f=(v,d=1)=>Number(v).toFixed(d).replace(".",",");
+const nm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[.']/g,"").replace(/\b(jr|sr|ii|iii|iv)\b/g,"").replace(/[^a-z ]/g," ").trim().split(/\s+/);
+const br=d=>{const[y,m,dd]=d.split("-");return`${dd}/${m}`};
+Promise.all([fetch("data.json").then(r=>r.json()),fetch("linhas.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([D,L])=>{
+  if(!L||!L.jogos){el.innerHTML='<p class="empty">Ainda não há linhas do 99play coletadas.</p>';return}
+  const[y,m,d]=L.data.split("-");
+  document.getElementById("dzdate").textContent=`jogos de ${d}/${m}/${y}`+(L.data!==D.gamesDate?" · atenção: não são os jogos de hoje":"");
+  if(L.coletado){const c=new Date(L.coletado);document.getElementById("dzsrc").textContent+=` Coleta: ${c.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})}.`}
+  const byTeam={};D.cur.forEach(p=>{(byTeam[p.tm]=byTeam[p.tm]||[]).push(p)});
+  const find=(name,tm)=>{const a=nm(name),j=a.join(" ");const pool=byTeam[tm]||[];
+    let p=pool.find(x=>nm(x.n).join(" ")===j)||D.cur.find(x=>nm(x.n).join(" ")===j);
+    if(!p){const c=pool.filter(x=>{const b=nm(x.n);return b.at(-1)===a.at(-1)&&b[0][0]===a[0][0]});if(c.length===1)p=c[0]}
+    if(!p){const c=pool.filter(x=>nm(x.n).at(-1)===a.at(-1));if(c.length===1)p=c[0]}
+    return p};
+  if(!L.jogos.length){el.innerHTML='<p class="empty">Sem jogos da NBA com linhas no 99play hoje.</p>';return}
+  el.innerHTML=L.jogos.map(g=>{
+    const G=(D.games||[]).find(x=>x.a===g.a&&x.h===g.h);
+    const title=`${TEAMS[g.a]||g.a} @ ${TEAMS[g.h]||g.h}`;
+    const sp=g.spread?` · ${TEAMS[g.h]?TEAMS[g.h].split(" ").pop():g.h} ${g.spread}`:"";
+    if(g.erro||!g.lines.length)return`<div class="dz-game"><h4>${title}<small>${G?G.t:""}${sp}</small></h4><p class="empty">Linhas de jogador não disponíveis${g.erro?` (${g.erro})`:""}.</p></div>`;
+    const up=[],down=[],miss=new Set(),out=new Set(),short=new Set();
+    for(const [name,tm,mk,line,o,u] of g.lines){
+      const p=find(name,tm);if(!p){miss.add(name);continue}
+      const logs=(D.logs[p.n]||[]).filter(r=>r[4]>0);if(logs.length<3){short.add(p.n);continue}
+      const tl=D.teams&&D.teams[p.tm]&&D.teams[p.tm].last&&D.teams[p.tm].last[0];
+      if(tl&&logs[0][0]<tl[0])out.add(`${p.n} (último jogo ${br(logs[0][0])})`);
+      if(logs.length<6)short.add(`${p.n} (${logs.length} jogos)`);
+      const v=logs.map(r=>MK[mk][1].reduce((s,i)=>s+r[i],0));
+      const avg=v.reduce((a,b)=>a+b,0)/v.length,s=[...v].sort((a,b)=>a-b),med=s.length%2?s[(s.length-1)/2]:(s[s.length/2-1]+s[s.length/2])/2;
+      const hit=v.filter(x=>x>line).length,imp=Math.round((1/o)/((1/o)+(1/u))*100),dif=Math.round(hit/v.length*100)-imp;
+      if(Math.abs(dif)<LIM)continue;
+      (dif>0?up:down).push({p,mk,line,o,u,avg,med,hit,n:v.length,imp,dif});
+    }
+    const row=r=>`<tr><td><div class="pl"><b>${r.p.n}${r.n<6?'<span class="tag">poucos jogos</span>':""}</b><small>${r.p.tm}</small></div></td><td>${MK[r.mk][0]}</td><td class="big">${f(r.line)}</td><td>${f(r.o,2)}</td><td>${f(r.u,2)}</td><td>${f(r.avg)}</td><td>${f(r.med)}</td><td class="big">${r.hit}/${r.n}</td><td>${r.imp}%</td><td class="gap ${r.dif>0?"up":"down"}">${r.dif>0?"+":""}${r.dif}</td></tr>`;
+    const tbl=(rows,side)=>rows.length?`<div class="dz-side ${side}">${side==="up"?"Mais parece barato — passou da linha na maioria dos jogos":"Menos parece barato — ficou abaixo da linha na maioria dos jogos"}</div><div class="dz-t"><table><thead><tr><th>Jogador</th><th>Mercado</th><th>Linha</th><th>Mais</th><th>Menos</th><th>Média</th><th>Mediana</th><th>Passou</th><th>Casa</th><th>Dif.</th></tr></thead><tbody>${rows.sort((a,b)=>(b.n>=6)-(a.n>=6)||Math.abs(b.dif)-Math.abs(a.dif)).map(row).join("")}</tbody></table></div>`:"";
+    const al=[];
+    if(out.size)al.push(`<div>⚠ <b>Não jogaram o último jogo do time:</b> ${[...out].join(", ")} — confirme se jogam hoje.</div>`);
+    if(short.size)al.push(`<div>⚠ <b>Amostra curta:</b> ${[...short].join(", ")}.</div>`);
+    const spn=g.spread?Math.abs(parseFloat(g.spread.replace(",","."))):0;
+    if(spn>=10)al.push(`<div>⚠ Handicap de ${f(spn)} pontos: risco de jogo decidido cedo e titulares jogando menos no fim.</div>`);
+    if(miss.size)al.push(`<div>Sem dados no site: ${[...miss].join(", ")}.</div>`);
+    return`<div class="dz-game"><h4>${title}<small>${G?G.t:""}${sp} · ${g.lines.length} linhas analisadas</small></h4>${tbl(up,"up")}${tbl(down,"down")}${!up.length&&!down.length?'<p class="empty">Nenhuma linha muito desajustada neste jogo.</p>':""}${al.length?`<div class="dz-alert">${al.join("")}</div>`:""}</div>`;
+  }).join("");
+}).catch(()=>{el.innerHTML='<p class="empty">Não foi possível carregar as linhas.</p>'});
+})();
+</script>
+
 <dialog id="dlg" aria-labelledby="dn"><div class="card" id="card"></div></dialog>
 
 <script>
