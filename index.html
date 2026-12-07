@@ -58,6 +58,7 @@ tbody tr:hover{background:var(--soft)}
 .pl small{color:var(--muted);font-size:12px}
 td.s{font-weight:700}
 td.na{color:var(--muted)}
+.mk{font-weight:600}.mt{color:var(--muted);font-size:.85em}
 .d{display:block;font-size:11px;font-weight:600;line-height:1.1}
 .d.up{color:var(--up)} .d.down{color:var(--down)} .d.eq{color:var(--muted)}
 .foot{color:var(--muted);font-size:12px;display:grid;gap:4px;max-width:90ch}
@@ -273,7 +274,7 @@ const TEAMS={ATL:"Atlanta Hawks",BOS:"Boston Celtics",BKN:"Brooklyn Nets",BRK:"B
 const POS={PG:"Armador",SG:"Ala-armador",SF:"Ala",PF:"Ala-pivô",C:"Pivô"};
 // [chave, rótulo, formato (n=número, p=percentual, i=inteiro), principal?]
 const COLS=[["g","J","i",1],["mp","MIN","n",1],["pts","PTS","n",1],["trb","REB","n",1],["ast","AST","n",1],["stl","ROB","n",1],["blk","TOC","n",1],["tov","ERR","n",0],
- ["fg","AR","n",0],["fga","AR tent.","n",0],["fgp","AR%","p",1],["p3","3P","n",0],["p3a","3P tent.","n",0],["p3p","3P%","p",1],["ft","LL","n",0],["fta","LL tent.","n",0],["ftp","LL%","p",1],["ts","TS%","p",1],["orb","REB of.","n",0],["drb","REB def.","n",0],["pf","Faltas","n",0],["pm","+/-","s",0]];
+ ["fga","AR c/t","m",1,"fg"],["fgp","AR%","p",1],["p3a","3P c/t","m",1,"p3"],["p3p","3P%","p",1],["fta","LL c/t","m",1,"ft"],["ftp","LL%","p",1],["ts","TS%","p",1],["orb","REB of.","n",0],["drb","REB def.","n",0],["pf","Faltas","n",0],["pm","+/-","s",0]];
 const HINTS={cur:"Médias da temporada atual, até 25/11/2026.",l10:"Médias nos 10 jogos mais recentes de cada time. As setas comparam com a média da temporada.",prev:"Temporada 2025-26 completa (temporada regular)."};
 let D={},view="cur",sortKey="pts",asc=false;
 const $=id=>document.getElementById(id);
@@ -307,12 +308,12 @@ document.querySelector(".tabs").addEventListener("click",e=>{const b=e.target.cl
 
 function cols(){return COLS.filter(c=>c[3]||$("all").checked)}
 function head(){
-  $("tbl").tHead.innerHTML="<tr><th data-k='n' tabindex='0'"+(sortKey==="n"?" class='on"+(asc?" asc":"")+"'":"")+">Jogador</th>"+cols().map(c=>`<th data-k="${c[0]}" tabindex="0" class="${c[0]===sortKey?"on"+(asc?" asc":""):""}">${c[1]}</th>`).join("")+"</tr>";
+  $("tbl").tHead.innerHTML="<tr><th data-k='n' tabindex='0'"+(sortKey==="n"?" class='on"+(asc?" asc":"")+"'":"")+">Jogador</th>"+cols().map(c=>`<th data-k="${c[0]}" tabindex="0"${c[2]==="m"?' title="convertidos / tentados por jogo (ordena pelos tentados)"':""} class="${c[0]===sortKey?"on"+(asc?" asc":""):""}">${c[1]}</th>`).join("")+"</tr>";
 }
 $("tbl").tHead.addEventListener("click",e=>{const th=e.target.closest("th");if(!th)return;const k=th.dataset.k;if(k===sortKey)asc=!asc;else{sortKey=k;asc=k==="n"||k==="tov"||k==="pf"}head();render()});
 $("tbl").tHead.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.click()}});
 
-function fmt(c,v){if(v==null)return"—";if(c[2]==="p")return fp(v);if(c[2]==="i")return v;if(c[2]==="s")return(v>0?"+":"")+fx(v);return fx(v)}
+function fmt(c,v,s){if(v==null)return"—";if(c[2]==="m")return s&&s[c[4]]!=null?`<span class="mk">${fx(s[c[4]])}</span><span class="mt">/${fx(v)}</span>`:fx(v);if(c[2]==="p")return fp(v);if(c[2]==="i")return v;if(c[2]==="s")return(v>0?"+":"")+fx(v);return fx(v)}
 function delta(c,s,base){
   if(!base||c[2]==="i"||s[c[0]]==null||base[c[0]]==null)return"";
   let d=s[c[0]]-base[c[0]];const isP=c[2]==="p";const shown=isP?d*100:d;
@@ -329,7 +330,7 @@ function render(){
   const list=filtered(),cs=cols();
   list.sort((a,b)=>{if(sortKey==="n")return asc?a.p.n.localeCompare(b.p.n):b.p.n.localeCompare(a.p.n);const x=a.s[sortKey],y=b.s[sortKey];if(x==null)return 1;if(y==null)return-1;return asc?x-y:y-x});
   const idx=new Map(rows().map((r,i)=>[r.p,i]));
-  $("tbl").tBodies[0].innerHTML=list.map(r=>`<tr tabindex="0" data-n="${encodeURIComponent(r.p.n)}"><td><div class="pl"><b>${r.p.n}</b><small>${r.p.tm}${r.p.pos?" · "+r.p.pos:""}</small></div></td>`+cs.map(c=>{const v=r.s[c[0]];return`<td class="${c[0]===sortKey?"s":""}${v==null?" na":""}">${fmt(c,v)}${view==="l10"?delta(c,r.s,r.base):""}</td>`}).join("")+"</tr>").join("")||`<tr><td colspan="${cs.length+1}" style="text-align:center;color:var(--muted);padding:28px">Nenhum jogador encontrado com esses filtros.</td></tr>`;
+  $("tbl").tBodies[0].innerHTML=list.map(r=>`<tr tabindex="0" data-n="${encodeURIComponent(r.p.n)}"><td><div class="pl"><b>${r.p.n}</b><small>${r.p.tm}${r.p.pos?" · "+r.p.pos:""}</small></div></td>`+cs.map(c=>{const v=r.s[c[0]];return`<td class="${c[0]===sortKey?"s":""}${v==null?" na":""}">${fmt(c,v,r.s)}${view==="l10"?delta(c,r.s,r.base):""}</td>`}).join("")+"</tr>").join("")||`<tr><td colspan="${cs.length+1}" style="text-align:center;color:var(--muted);padding:28px">Nenhum jogador encontrado com esses filtros.</td></tr>`;
   $("count").textContent=`${list.length} jogadores`;
 }
 ["q","team","pos","reg"].forEach(id=>$(id).addEventListener("input",render));
@@ -350,11 +351,11 @@ function leaders(){
 function openCard(name){
   const cur=D.cur.find(p=>p.n===name),prev=D.prev.find(p=>p.n===name),p=view==="prev"?(prev||cur):(cur||prev);
   const sets=[];if(cur)sets.push(["2026-27",cur]);if(cur&&cur.l10)sets.push(["Últ. 10",cur.l10]);if(prev)sets.push(["2025-26",prev]);
-  const lines=[["Jogos","g","i"],["Minutos","mp","n"],["Pontos","pts","n"],["Rebotes","trb","n"],["Assistências","ast","n"],["Roubos","stl","n"],["Tocos","blk","n"],["Erros","tov","n"],["AR%","fgp","p"],["3P%","p3p","p"],["LL%","ftp","p"],["TS%","ts","p"],["Bolas de 3 por jogo","p3","n"]];
+  const lines=[["Jogos","g","i"],["Minutos","mp","n"],["Pontos","pts","n"],["Rebotes","trb","n"],["Assistências","ast","n"],["Roubos","stl","n"],["Tocos","blk","n"],["Erros","tov","n"],["Arremessos (conv./tent.)","fga","m","fg"],["AR%","fgp","p"],["Bolas de 3 (conv./tent.)","p3a","m","p3"],["3P%","p3p","p"],["Lances livres (conv./tent.)","fta","m","ft"],["LL%","ftp","p"],["TS%","ts","p"]];
   // garante que a coluna "Últ. 10" fique na posição 2 (destacada) só se existir
   const hl=sets.findIndex(s=>s[0]==="Últ. 10");
   $("card").innerHTML=`<div class="ct"><div><h2 id="dn">${p.n}</h2><div class="meta">${TEAMS[p.tm]||p.tm}${p.pos?" · "+POS[p.pos]:""}${p.age?" · "+p.age+" anos":""}</div></div><button class="x" type="button" aria-label="Fechar" onclick="document.getElementById('dlg').close()">×</button></div>
-  <table class="cmp"><thead><tr><th>Média por jogo</th>${sets.map(s=>`<th>${s[0]}</th>`).join("")}</tr></thead><tbody>${lines.map(([l,k,t])=>`<tr><td>${l}</td>${sets.map((s,i)=>`<td style="${i===hl?"color:var(--accent);font-weight:600":""}">${fmt([k,l,t],s[1][k])}</td>`).join("")}</tr>`).join("")}</tbody></table>
+  <table class="cmp"><thead><tr><th>Média por jogo</th>${sets.map(s=>`<th>${s[0]}</th>`).join("")}</tr></thead><tbody>${lines.map(([l,k,t,m])=>`<tr><td>${l}</td>${sets.map((s,i)=>`<td style="${i===hl?"color:var(--accent);font-weight:600":""}">${fmt([k,l,t,0,m],s[1][k],s[1])}</td>`).join("")}</tr>`).join("")}</tbody></table>
   ${cur?logTable(cur):""}
   ${cur&&cur.l10?`<p class="note">${trend(cur,cur.l10)}</p>`:cur?`<p class="note">Sem jogos nos últimos 10 do time.</p>`:`<p class="note">Não jogou na temporada 2026-27 até agora.</p>`}`;
   $("dlg").showModal();
