@@ -196,6 +196,7 @@ svg.spark{width:100%;height:38px;display:block}
 .dz-t tbody tr{cursor:default;background:none}
 .dz-t tbody tr:hover{background:var(--soft)}
 .dz-t td.big{font-weight:700}
+.dz-t .pl b.fav{color:var(--up)}
 .dz-t .gap.up{color:var(--up);font-weight:700} .dz-t .gap.down{color:var(--down);font-weight:700}
 .dz-t .tag{font-size:10px;font-weight:700;color:var(--down);margin-left:4px}
 .dz-alert{font-size:12px;color:var(--muted);display:grid;gap:2px}
@@ -208,7 +209,7 @@ svg.spark{width:100%;height:38px;display:block}
     <p>Linhas de jogador do 99play (pontos, rebotes, assistências, bolas de 3 e PRA = pontos+rebotes+assistências) comparadas com os últimos 10 jogos de cada jogador. Só aparecem as linhas em que a frequência real se afasta <b>20 pontos percentuais ou mais</b> da probabilidade que a casa atribui (já sem a margem). As demais estão próximas do desempenho recente.</p>
   </div>
   <div class="dz-warn">
-    <div><b>Como ler:</b> "Min." = média de minutos nos mesmos últimos jogos (embaixo: média da temporada e minutos no último jogo) · "Passou" = em quantos dos últimos jogos o jogador ficou <i>acima</i> da linha · "Casa" = chance do Mais segundo as odds, sem a margem · "Dif." = Passou % − Casa %.</div>
+    <div><b>Como ler:</b> nome em <b style="color:var(--up)">verde</b> = jogador do time favorito pelo handicap do 99play; nome sem cor = time azarão · "Min." = média de minutos nos mesmos últimos jogos (embaixo: média da temporada e minutos no último jogo) · "Passou" = em quantos dos últimos jogos o jogador ficou <i>acima</i> da linha · "Casa" = chance do Mais segundo as odds, sem a margem · "Dif." = Passou % − Casa %.</div>
     <div>Comparação estatística, não recomendação de aposta. Amostra de no máximo 10 jogos, sem checagem de lesões do dia; a margem do site fica entre 5% e 8%. O 99play (licença de Curaçao) não é autorizado no Brasil (.bet.br).</div>
   </div>
   <div class="games" id="dzgames" style="grid-template-columns:1fr"><p class="empty">Carregando linhas…</p></div>
@@ -240,6 +241,7 @@ Promise.all([fetch("data.json").then(r=>r.json()),fetch("linhas.json",{cache:"no
     const title=`${TEAMS[g.a]||g.a} @ ${TEAMS[g.h]||g.h}`;
     const sp=g.spread?` · ${TEAMS[g.h]?TEAMS[g.h].split(" ").pop():g.h} ${g.spread}`:"";
     if(g.erro||!g.lines.length)return`<div class="dz-game"><h4>${title}<small>${G?G.t:""}${sp}</small></h4><p class="empty">Linhas de jogador não disponíveis${g.erro?` (${g.erro})`:""}.</p></div>`;
+    const spv=g.spread?parseFloat(g.spread.replace(",",".")):0,fav=spv<0?g.h:spv>0?g.a:null;
     const up=[],down=[],miss=new Set(),out=new Set(),short=new Set();
     for(const [name,tm,mk,line,o,u] of g.lines){
       const p=find(name,tm);if(!p){miss.add(name);continue}
@@ -252,9 +254,9 @@ Promise.all([fetch("data.json").then(r=>r.json()),fetch("linhas.json",{cache:"no
       const hit=v.filter(x=>x>line).length,imp=Math.round((1/o)/((1/o)+(1/u))*100),dif=Math.round(hit/v.length*100)-imp;
       if(Math.abs(dif)<LIM)continue;
       const mins=logs.map(r=>r[4]),mpl=mins.reduce((a,b)=>a+b,0)/mins.length;
-      (dif>0?up:down).push({p,mk,line,o,u,avg,med,hit,n:v.length,imp,dif,mpl,mpt:p.mp,mlast:mins[0]});
+      (dif>0?up:down).push({p,mk,line,o,u,avg,med,hit,n:v.length,imp,dif,mpl,mpt:p.mp,mlast:mins[0],fav:fav!=null&&tm===fav});
     }
-    const row=r=>`<tr><td><div class="pl"><b>${r.p.n}${r.n<6?'<span class="tag">poucos jogos</span>':""}</b><small>${r.p.tm}</small></div></td><td><div class="pl"><b>${f(r.mpl)}</b><small>temp. ${r.mpt!=null?f(r.mpt):"–"} · últ. ${r.mlast}</small></div></td><td>${MK[r.mk][0]}</td><td class="big">${f(r.line)}</td><td>${f(r.o,2)}</td><td>${f(r.u,2)}</td><td>${f(r.avg)}</td><td>${f(r.med)}</td><td class="big">${r.hit}/${r.n}</td><td>${r.imp}%</td><td class="gap ${r.dif>0?"up":"down"}">${r.dif>0?"+":""}${r.dif}</td></tr>`;
+    const row=r=>`<tr><td><div class="pl"><b${r.fav?' class="fav" title="Time favorito"':""}>${r.p.n}${r.n<6?'<span class="tag">poucos jogos</span>':""}</b><small>${r.p.tm}</small></div></td><td><div class="pl"><b>${f(r.mpl)}</b><small>temp. ${r.mpt!=null?f(r.mpt):"–"} · últ. ${r.mlast}</small></div></td><td>${MK[r.mk][0]}</td><td class="big">${f(r.line)}</td><td>${f(r.o,2)}</td><td>${f(r.u,2)}</td><td>${f(r.avg)}</td><td>${f(r.med)}</td><td class="big">${r.hit}/${r.n}</td><td>${r.imp}%</td><td class="gap ${r.dif>0?"up":"down"}">${r.dif>0?"+":""}${r.dif}</td></tr>`;
     const tbl=(rows,side)=>rows.length?`<div class="dz-side ${side}">${side==="up"?"Mais parece barato — passou da linha na maioria dos jogos":"Menos parece barato — ficou abaixo da linha na maioria dos jogos"}</div><div class="dz-t"><table><thead><tr><th>Jogador</th><th>Min.</th><th>Mercado</th><th>Linha</th><th>Mais</th><th>Menos</th><th>Média</th><th>Mediana</th><th>Passou</th><th>Casa</th><th>Dif.</th></tr></thead><tbody>${rows.sort((a,b)=>(b.n>=6)-(a.n>=6)||Math.abs(b.dif)-Math.abs(a.dif)).map(row).join("")}</tbody></table></div>`:"";
     const al=[];
     if(out.size)al.push(`<div>⚠ <b>Não jogaram o último jogo do time:</b> ${[...out].join(", ")} — confirme se jogam hoje.</div>`);
