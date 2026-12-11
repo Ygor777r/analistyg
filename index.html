@@ -54,6 +54,13 @@ th:first-child{z-index:3}
 tbody tr{background:var(--card);cursor:pointer}
 tbody tr:hover{background:var(--soft)}
 .pl{display:grid;line-height:1.25}
+.pw{display:flex;align-items:center;gap:10px;min-width:0}
+.ph{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:50% 15%;background:var(--soft);border:1px solid var(--line);flex:none;display:inline-block;vertical-align:middle}
+.ph.sm{width:26px;height:26px}.ph.lg{width:88px;height:88px}
+.court{display:grid;gap:6px;margin:14px 0 4px}
+.court svg{width:100%;max-width:420px;height:auto;justify-self:center;border-radius:12px;border:1px solid var(--line)}
+.court .lg2{display:flex;align-items:center;gap:8px;justify-content:center;flex-wrap:wrap;text-align:center;font-size:12px;color:var(--muted)}
+.court .lg2 i{display:inline-block;width:90px;height:8px;border-radius:4px;background:linear-gradient(90deg,#fde68a,#f97316,#b91c1c)}
 .pl b{font-weight:600}
 .pl small{color:var(--muted);font-size:12px}
 td.s{font-weight:700}
@@ -217,6 +224,34 @@ svg.spark{width:100%;height:38px;display:block}
 </section>
 </div>
 <script>
+/* ---- Fotos (NBA.com) e zonas de arremesso: shots.json = {nome:[idNBA,[[conv,tent] x 6 zonas]]} ---- */
+window.SH={};window.SHP=fetch("shots.json",{cache:"no-store"}).then(r=>r.ok?r.json():{}).catch(()=>({})).then(s=>(window.SH=s));
+function PH(n,cls){const s=SH[n];return s?`<img class="ph ${cls||""}" loading="lazy" alt="" src="https://cdn.nba.com/headshots/nba/latest/260x190/${s[0]}.png" onerror="this.style.visibility='hidden'">`:`<span class="ph ${cls||""}" aria-hidden="true"></span>`}
+function courtMap(n){
+  const s=SH[n];if(!s)return"";const z=s[1],tot=z.reduce((a,x)=>a+x[1],0);if(!tot)return"";
+  const sh=z.map(x=>x[1]/tot),mx=Math.max(...sh);
+  const stops=[[253,230,138],[249,115,22],[185,28,28]];
+  const col=t=>{if(t<=0)return"var(--soft)";const u=Math.min(1,t)*2,i=Math.min(1,Math.floor(u)),f=u-i,a=stops[i],b=stops[i+1];return`rgb(${a.map((v,k)=>Math.round(v+(b[k]-v)*f)).join(",")})`};
+  const c=i=>col(sh[i]/mx),tc=i=>sh[i]/mx>.55?"#fff":"#1f2937";
+  const pc=v=>Math.round(v*100)+"%",fg=i=>z[i][1]?Math.round(z[i][0]/z[i][1]*100)+"% acerto":"";
+  const lab=(i,x,y,dy=16,j=i)=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${tc(i)}" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="19">${pc(sh[i])}</text><text x="${x}" y="${y+dy}" text-anchor="middle" fill="${tc(j)}" font-size="11.5">${fg(i)}</text>`;
+  const corner=(i,x)=>`<text x="${x}" y="78" text-anchor="middle" fill="${tc(i)}" font-family="Space Grotesk,sans-serif" font-weight="700" font-size="12">${pc(sh[i])}</text>`;
+  return`<div class="court"><h3 class="sec" style="font-size:1rem;margin:0">Mapa de calor dos arremessos <small>temporada 2026-27 · ${fx(tot)} tentativas por jogo</small></h3>
+  <svg viewBox="0 0 500 400" role="img" aria-label="Quadra com a parte dos arremessos de ${n} em cada zona">
+   <rect x="0" y="0" width="500" height="400" fill="${c(5)}"/>
+   <rect x="0" y="0" width="30" height="140" fill="${c(3)}"/><rect x="470" y="0" width="30" height="140" fill="${c(4)}"/>
+   <path d="M30,0 L30,140 A237.5,237.5 0 0 0 470,140 L470,0 Z" fill="${c(2)}"/>
+   <rect x="170" y="0" width="160" height="190" fill="${c(1)}"/>
+   <circle cx="250" cy="52.5" r="40" fill="${c(0)}"/>
+   <g fill="none" stroke="var(--card)" stroke-width="3">
+    <rect x="0" y="0" width="500" height="400"/><line x1="30" y1="0" x2="30" y2="140"/><line x1="470" y1="0" x2="470" y2="140"/>
+    <path d="M30,140 A237.5,237.5 0 0 0 470,140"/><rect x="170" y="0" width="160" height="190"/><circle cx="250" cy="190" r="60"/>
+    <circle cx="250" cy="52.5" r="40"/><line x1="220" y1="40" x2="280" y2="40"/><circle cx="250" cy="52.5" r="7.5"/>
+   </g>
+   ${lab(0,250,87,20,1)}${lab(1,250,150)}${lab(2,250,268)}${lab(5,250,345)}${corner(3,15)}${corner(4,485)}
+  </svg>
+  <div class="lg2"><span>poucos</span><i></i><span>muitos arremessos</span><span>· número grande: parte das tentativas · pequeno: aproveitamento</span></div></div>`;
+}
 (()=>{
 const MK={PTS:["Pontos",[5]],REB:["Rebotes",[6]],AST:["Assistências",[7]],"3PM":["Bolas de 3",[8]],PRA:["PRA",[5,6,7]]};
 const LIM=20;
@@ -224,7 +259,7 @@ const el=document.getElementById("dzgames");
 const f=(v,d=1)=>Number(v).toFixed(d).replace(".",",");
 const nm=s=>s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[.']/g,"").replace(/\b(jr|sr|ii|iii|iv)\b/g,"").replace(/[^a-z ]/g," ").trim().split(/\s+/);
 const br=d=>{const[y,m,dd]=d.split("-");return`${dd}/${m}`};
-Promise.all([fetch("data.json").then(r=>r.json()),fetch("linhas.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([D,L])=>{
+Promise.all([fetch("data.json").then(r=>r.json()),fetch("linhas.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null),window.SHP]).then(([D,L])=>{
   if(!L||!L.jogos){el.innerHTML='<p class="empty">Ainda não há linhas do 99play coletadas.</p>';return}
   const[y,m,d]=L.data.split("-");
   document.getElementById("dzdate").textContent=`jogos de ${d}/${m}/${y}`+(L.data!==D.gamesDate?" · atenção: não são os jogos de hoje":"");
@@ -256,7 +291,7 @@ Promise.all([fetch("data.json").then(r=>r.json()),fetch("linhas.json",{cache:"no
       const mins=logs.map(r=>r[4]),mpl=mins.reduce((a,b)=>a+b,0)/mins.length;
       (dif>0?up:down).push({p,mk,line,o,u,avg,med,hit,n:v.length,imp,dif,mpl,mpt:p.mp,mlast:mins[0],fav:fav!=null&&tm===fav});
     }
-    const row=r=>`<tr><td><div class="pl"><b${r.fav?' class="fav" title="Time favorito"':""}>${r.p.n}${r.n<6?'<span class="tag">poucos jogos</span>':""}</b><small>${r.p.tm}</small></div></td><td><div class="pl"><b>${f(r.mpl)}</b><small>temp. ${r.mpt!=null?f(r.mpt):"–"} · últ. ${r.mlast}</small></div></td><td>${MK[r.mk][0]}</td><td class="big">${f(r.line)}</td><td>${f(r.o,2)}</td><td>${f(r.u,2)}</td><td>${f(r.avg)}</td><td>${f(r.med)}</td><td class="big">${r.hit}/${r.n}</td><td>${r.imp}%</td><td class="gap ${r.dif>0?"up":"down"}">${r.dif>0?"+":""}${r.dif}</td></tr>`;
+    const row=r=>`<tr><td><div class="pw">${PH(r.p.n,"sm")}<div class="pl"><b${r.fav?' class="fav" title="Time favorito"':""}>${r.p.n}${r.n<6?'<span class="tag">poucos jogos</span>':""}</b><small>${r.p.tm}</small></div></div></td><td><div class="pl"><b>${f(r.mpl)}</b><small>temp. ${r.mpt!=null?f(r.mpt):"–"} · últ. ${r.mlast}</small></div></td><td>${MK[r.mk][0]}</td><td class="big">${f(r.line)}</td><td>${f(r.o,2)}</td><td>${f(r.u,2)}</td><td>${f(r.avg)}</td><td>${f(r.med)}</td><td class="big">${r.hit}/${r.n}</td><td>${r.imp}%</td><td class="gap ${r.dif>0?"up":"down"}">${r.dif>0?"+":""}${r.dif}</td></tr>`;
     const tbl=(rows,side)=>rows.length?`<div class="dz-side ${side}">${side==="up"?"Mais parece barato — passou da linha na maioria dos jogos":"Menos parece barato — ficou abaixo da linha na maioria dos jogos"}</div><div class="dz-t"><table><thead><tr><th>Jogador</th><th>Min.</th><th>Mercado</th><th>Linha</th><th>Mais</th><th>Menos</th><th>Média</th><th>Mediana</th><th>Passou</th><th>Casa</th><th>Dif.</th></tr></thead><tbody>${rows.sort((a,b)=>(b.n>=6)-(a.n>=6)||Math.abs(b.dif)-Math.abs(a.dif)).map(row).join("")}</tbody></table></div>`:"";
     const al=[];
     if(out.size)al.push(`<div>⚠ <b>Não jogaram o último jogo do time:</b> ${[...out].join(", ")} — confirme se jogam hoje.</div>`);
@@ -286,7 +321,7 @@ const fp=v=>v==null?"—":fx(v*100,1)+"%";
 const strip=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 const addTs=s=>{if(!s)return s;const den=2*(s.fga+0.44*s.fta);s.ts=den>0?s.pts/den:null;return s};
 
-fetch("data.json").then(r=>r.json()).then(d=>{
+Promise.all([fetch("data.json").then(r=>r.json()),window.SHP]).then(([d])=>{
   d.cur.forEach(p=>{addTs(p);if(p.l10)addTs(p.l10)});d.prev.forEach(addTs);D=d;
   if(d.updated){const[a,b,c]=d.updated.split("-");$("upd").textContent=`${c}/${b}/${a}`;HINTS.cur=`Médias da temporada atual, até ${c}/${b}/${a}.`}
   setView("cur");renderGames();renderHot();renderTeams();
@@ -333,7 +368,7 @@ function render(){
   const list=filtered(),cs=cols();
   list.sort((a,b)=>{if(sortKey==="n")return asc?a.p.n.localeCompare(b.p.n):b.p.n.localeCompare(a.p.n);const x=a.s[sortKey],y=b.s[sortKey];if(x==null)return 1;if(y==null)return-1;return asc?x-y:y-x});
   const idx=new Map(rows().map((r,i)=>[r.p,i]));
-  $("tbl").tBodies[0].innerHTML=list.map(r=>`<tr tabindex="0" data-n="${encodeURIComponent(r.p.n)}"><td><div class="pl"><b>${r.p.n}</b><small>${r.p.tm}${r.p.pos?" · "+r.p.pos:""}</small></div></td>`+cs.map(c=>{const v=r.s[c[0]];return`<td class="${c[0]===sortKey?"s":""}${v==null?" na":""}">${fmt(c,v,r.s)}${view==="l10"?delta(c,r.s,r.base):""}</td>`}).join("")+"</tr>").join("")||`<tr><td colspan="${cs.length+1}" style="text-align:center;color:var(--muted);padding:28px">Nenhum jogador encontrado com esses filtros.</td></tr>`;
+  $("tbl").tBodies[0].innerHTML=list.map(r=>`<tr tabindex="0" data-n="${encodeURIComponent(r.p.n)}"><td><div class="pw">${PH(r.p.n)}<div class="pl"><b>${r.p.n}</b><small>${r.p.tm}${r.p.pos?" · "+r.p.pos:""}</small></div></div></td>`+cs.map(c=>{const v=r.s[c[0]];return`<td class="${c[0]===sortKey?"s":""}${v==null?" na":""}">${fmt(c,v,r.s)}${view==="l10"?delta(c,r.s,r.base):""}</td>`}).join("")+"</tr>").join("")||`<tr><td colspan="${cs.length+1}" style="text-align:center;color:var(--muted);padding:28px">Nenhum jogador encontrado com esses filtros.</td></tr>`;
   $("count").textContent=`${list.length} jogadores`;
 }
 ["q","team","pos","reg"].forEach(id=>$(id).addEventListener("input",render));
@@ -357,8 +392,9 @@ function openCard(name){
   const lines=[["Jogos","g","i"],["Minutos","mp","n"],["Pontos","pts","n"],["Rebotes","trb","n"],["Assistências","ast","n"],["Roubos","stl","n"],["Tocos","blk","n"],["Erros","tov","n"],["Arremessos (conv./tent.)","fga","m","fg"],["AR%","fgp","p"],["Bolas de 3 (conv./tent.)","p3a","m","p3"],["3P%","p3p","p"],["Lances livres (conv./tent.)","fta","m","ft"],["LL%","ftp","p"],["TS%","ts","p"]];
   // garante que a coluna "Últ. 10" fique na posição 2 (destacada) só se existir
   const hl=sets.findIndex(s=>s[0]==="Últ. 10");
-  $("card").innerHTML=`<div class="ct"><div><h2 id="dn">${p.n}</h2><div class="meta">${TEAMS[p.tm]||p.tm}${p.pos?" · "+POS[p.pos]:""}${p.age?" · "+p.age+" anos":""}</div></div><button class="x" type="button" aria-label="Fechar" onclick="document.getElementById('dlg').close()">×</button></div>
+  $("card").innerHTML=`<div class="ct"><div class="pw">${PH(p.n,"lg")}<div><h2 id="dn">${p.n}</h2><div class="meta">${TEAMS[p.tm]||p.tm}${p.pos?" · "+POS[p.pos]:""}${p.age?" · "+p.age+" anos":""}</div></div></div><button class="x" type="button" aria-label="Fechar" onclick="document.getElementById('dlg').close()">×</button></div>
   <table class="cmp"><thead><tr><th>Média por jogo</th>${sets.map(s=>`<th>${s[0]}</th>`).join("")}</tr></thead><tbody>${lines.map(([l,k,t,m])=>`<tr><td>${l}</td>${sets.map((s,i)=>`<td style="${i===hl?"color:var(--accent);font-weight:600":""}">${fmt([k,l,t,0,m],s[1][k],s[1])}</td>`).join("")}</tr>`).join("")}</tbody></table>
+  ${cur?courtMap(p.n):""}
   ${cur?logTable(cur):""}
   ${cur&&cur.l10?`<p class="note">${trend(cur,cur.l10)}</p>`:cur?`<p class="note">Sem jogos nos últimos 10 do time.</p>`:`<p class="note">Não jogou na temporada 2026-27 até agora.</p>`}`;
   $("dlg").showModal();
@@ -396,7 +432,7 @@ function spark(f){
 function renderHot(){
   const list=D.cur.map(p=>form(p,hotStat)).filter(f=>f&&f.hot).sort((a,b)=>b.score-a.score).slice(0,12);
   const st=STAT[hotStat];
-  $("hotlist").innerHTML=list.map(f=>`<div class="hot" tabindex="0" data-n="${encodeURIComponent(f.p.n)}"><div class="top2"><b>${f.p.n}</b><span class="sm">${f.p.tm}</span></div>
+  $("hotlist").innerHTML=list.map(f=>`<div class="hot" tabindex="0" data-n="${encodeURIComponent(f.p.n)}"><div class="top2"><span class="pw" style="min-width:0">${PH(f.p.n,"sm")}<b>${f.p.n}</b></span><span class="sm">${f.p.tm}</span></div>
    <div class="top2"><span class="big">${fx(f.l10)} <span class="sm">${st.l} últ. ${f.n}</span></span><span class="chip">${f.hits}/${f.n} ≥ média</span></div>
    ${spark(f)}<div class="sm">Média da temporada: ${fx(f.avg)} ${st.nome} · linha tracejada</div></div>`).join("")||`<p class="empty">Ninguém cumpre o critério agora.</p>`;
 }
@@ -436,7 +472,7 @@ function renderGames(){
     let rows=ps.map(p=>({p,h:hotOf(p)})).filter(x=>x.h.length).sort((a,b)=>b.h.length-a.h.length||b.p.pts-a.p.pts).slice(0,3);
     const chips=x=>x.h.map(f=>`<span class="chip" title="${f.hits} de ${f.n} jogos com ${STAT[f.si].nome} acima da média (${fx(f.avg)}); média recente ${fx(f.l10)}">${STAT[f.si].l} ${f.hits}/${f.n}</span>`).join("");
     if(!rows.length){const top=[...ps].filter(p=>p.g>=3).sort((a,b)=>b.pts-a.pts)[0];return`<div class="empty">${TEAMS[tm]}: ninguém em alta${top?` · destaque: <span class="hp-row" style="display:inline" data-n="${encodeURIComponent(top.n)}">${top.n} (${fx(top.pts)} pts)</span>`:""}</div>`}
-    return rows.map(x=>`<div class="hp-row" tabindex="0" data-n="${encodeURIComponent(x.p.n)}"><span class="who">${x.p.n} <small>${tm}</small></span><span class="chips">${chips(x)}</span></div>`).join("");
+    return rows.map(x=>`<div class="hp-row" tabindex="0" data-n="${encodeURIComponent(x.p.n)}"><span class="who">${PH(x.p.n,"sm")} ${x.p.n} <small>${tm}</small></span><span class="chips">${chips(x)}</span></div>`).join("");
   };
   const nx=new Date(Date.UTC(+y,+m-1,+d+1)),next=`${String(nx.getUTCDate()).padStart(2,"0")}/${String(nx.getUTCMonth()+1).padStart(2,"0")}`;
   if(!D.games.length){$("games").innerHTML=`<p class="empty">Não há jogos da NBA marcados para hoje.</p>`;return}
