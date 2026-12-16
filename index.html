@@ -119,6 +119,26 @@ svg.spark{width:100%;height:38px;display:block}
 .tteam thead tr:first-child th{position:static;text-align:center;color:var(--ink);cursor:default;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
 .tteam thead tr:nth-child(2) th{top:0}
 .tteam td.hi{color:var(--accent);font-weight:700}
+.side{border-top:1px solid var(--line);padding-top:8px;display:grid;gap:6px;min-width:0}
+.side .sh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:12px;color:var(--muted)}
+.side .sh b.tm{font-family:var(--head);font-size:.95rem;color:var(--ink)}
+.fd{display:inline-grid;place-items:center;width:19px;height:19px;border-radius:5px;font-size:10.5px;font-weight:700;color:#fff;cursor:default}
+.fd.w{background:var(--up)}.fd.l{background:var(--down)}
+.fds{display:inline-flex;gap:3px}
+.rest{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--soft);color:var(--muted);white-space:nowrap}
+.rest.b2b{background:#fef3c7;color:#92400e}
+:root[data-theme="dark"] .rest.b2b{background:#3a2a06;color:#fcd34d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .rest.b2b{background:#3a2a06;color:#fcd34d}}
+.inj{display:grid;gap:4px}
+.ir{display:flex;align-items:center;gap:8px;font-size:12.5px;min-width:0;cursor:pointer}
+.ir .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.ir .nm small{color:var(--muted)}
+.ir.big .nm b{color:var(--down)}
+.st{font-size:10.5px;font-weight:700;border-radius:5px;padding:1px 6px;white-space:nowrap;flex:none}
+.st.out{background:#fee2e2;color:#b91c1c}.st.dtd{background:#fef3c7;color:#92400e}
+.alert{font-size:12.5px;border-radius:10px;padding:8px 10px;background:#fef2f2;color:#991b1b;border:1px solid #fecaca}
+:root[data-theme="dark"] .alert,:root[data-theme="dark"] .st.out{background:#3b1414;color:#fca5a5;border-color:#5b1d1d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .alert,:root:not([data-theme="light"]) .st.out{background:#3b1414;color:#fca5a5;border-color:#5b1d1d}:root:not([data-theme="light"]) .st.dtd{background:#3a2a06;color:#fcd34d}}
 .tline{display:flex;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
 .tline b{color:var(--ink);font-variant-numeric:tabular-nums}
 .tline span{background:var(--soft);border-radius:6px;padding:2px 8px}
@@ -321,8 +341,8 @@ const fp=v=>v==null?"—":fx(v*100,1)+"%";
 const strip=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
 const addTs=s=>{if(!s)return s;const den=2*(s.fga+0.44*s.fta);s.ts=den>0?s.pts/den:null;return s};
 
-Promise.all([fetch("data.json").then(r=>r.json()),window.SHP]).then(([d])=>{
-  d.cur.forEach(p=>{addTs(p);if(p.l10)addTs(p.l10)});d.prev.forEach(addTs);D=d;
+Promise.all([fetch("data.json").then(r=>r.json()),window.SHP,fetch("lesoes.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,,les])=>{
+  d.les=les;d.cur.forEach(p=>{addTs(p);if(p.l10)addTs(p.l10)});d.prev.forEach(addTs);D=d;
   if(d.updated){const[a,b,c]=d.updated.split("-");$("upd").textContent=`${c}/${b}/${a}`;HINTS.cur=`Médias da temporada atual, até ${c}/${b}/${a}.`}
   setView("cur");renderGames();renderHot();renderTeams();
 }).catch(()=>{$("count").textContent="Não foi possível carregar os dados. Recarregue a página."});
@@ -465,10 +485,41 @@ document.getElementById("tper").addEventListener("click",e=>{const b=e.target.cl
 document.getElementById("ttbl").tHead.addEventListener("click",e=>{const th=e.target.closest("th[data-k]");if(!th)return;const k=th.dataset.k;if(k===tSort)tAsc=!tAsc;else{tSort=k;tAsc=k==="tm"}renderTeams()});
 document.getElementById("ttbl").tHead.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();e.target.click()}});
 
+/* ---- Situação dos times no jogo: forma recente, descanso e desfalques (lesões: ESPN) ---- */
+const MES={Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12};
+const LES_PT=[["injury management","controle de carga"],["plantar fasciitis","fascite plantar"],["high ankle sprain","entorse alta no tornozelo"],["ankle sprain","entorse no tornozelo"],["boney edema","edema ósseo"],["soreness","dor"],["inflammation","inflamação"],["sprain","entorse"],["strain","estiramento"],["calf","panturrilha"],["foot","pé"],["personal","motivo pessoal"],["rest","descanso"],["knee","joelho"],["hamstring","posterior da coxa"],["illness","doença"],["hand","mão"],["back","costas"],["finger","dedo da mão"],["thumb","polegar"],["heel","calcanhar"],["ankle","tornozelo"],["adductor","adutor"],["shoulder","ombro"],["toe","dedo do pé"],["elbow","cotovelo"],["wrist","punho"],["achilles","tendão de aquiles"],["groin","virilha"],["leg","perna"],["hip","quadril"],["concussion","concussão"],["quad","quadríceps"],["neck","pescoço"],["chest","peito"],["ribs","costelas"],["rib","costela"],["eye","olho"],["nose","nariz"],["face","rosto"],["oblique","oblíquo"],["abdominal","abdômen"],["shin","canela"],["pelvis","pélvis"],["lumbar","lombar"],["left","esq."],["right","dir."],["injury","lesão"]];
+const lesPt=s=>{if(!s)return"";let t=" "+s+" ";for(const[a,b]of LES_PT)t=t.split(" "+a+" ").join(" "+b+" ").split(a+"/").join(b+"/").split("/"+a+" ").join("/"+b+" ");return t.trim()};
+const volta=s=>{const m=(s||"").match(/^([A-Z][a-z]{2})\s+(\d+)/);return m&&MES[m[1]]?String(m[2]).padStart(2,"0")+"/"+String(MES[m[1]]).padStart(2,"0"):""};
+const nk=s=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(jr|sr|ii|iii|iv)\b\.?/g,"").replace(/[^a-z]/g,"");
+function findP(name,tm){const k=nk(name);const c=D.cur.filter(p=>nk(p.n)===k);const p=c.find(p=>p.tm===tm)||c[0];if(p)return{p,s:p,prev:false};const q=D.prev.find(p=>nk(p.n)===k);return q?{p:q,s:q,prev:true}:null}
+function teamInfo(tm){
+  const L=(D.les&&D.les.teams&&D.les.teams[tm])||[];
+  const top=D.cur.filter(p=>p.tm===tm&&p.g>=3).sort((a,b)=>b.pts-a.pts).slice(0,3).map(p=>p.n);
+  const inj=L.map(r=>{const f=findP(r[0],tm);return{n:f?f.p.n:r[0],raw:r[0],pos:r[1],ret:volta(r[2]),out:r[3]==="Out",why:lesPt(r[4]),f,pts:f?f.s.pts:0}}).sort((a,b)=>(b.out-a.out)||(b.pts-a.pts));
+  inj.forEach(x=>x.big=x.f&&!x.f.prev&&(x.pts>=15||top.includes(x.n)));
+  const T=D.teams&&D.teams[tm];let form=[],rest=null,last=null;
+  if(T&&T.last){form=T.last.slice(0,5);last=T.last[0];if(last){const[y,m,d]=D.gamesDate.split("-").map(Number);rest=Math.round((Date.UTC(y,m-1,d)-Date.UTC(...last[0].split("-").map((v,i)=>i===1?v-1:+v)))/864e5)-1}}
+  return{tm,inj,form,rest,last,lost:inj.filter(x=>x.out&&x.f&&!x.f.prev).reduce((s,x)=>s+x.pts,0)};
+}
+function sideHtml(I,home){
+  const fmtD=s=>{const[,m,d]=s.split("-");return d+"/"+m};
+  const dots=I.form.slice().reverse().map(g=>`<span class="fd ${g[3]?"w":"l"}" title="${fmtD(g[0])} ${g[2]?"vs":"@"} ${g[1]}: ${g[4]}-${g[5]}">${g[3]?"V":"D"}</span>`).join("");
+  let streak="";if(I.form.length){const w=I.form[0][3];let n=0;for(const g of I.form){if(g[3]===w)n++;else break}if(n>=2)streak=`${n} ${w?"vitórias":"derrotas"} seguidas`}
+  const L=I.last;const rest=I.rest==null?"":I.rest===0?`<span class="rest b2b" title="Jogou ontem ${L[2]?"em casa contra":"fora contra"} ${L[1]} (${L[3]?"V":"D"} ${L[4]}-${L[5]}): 2º jogo em 2 noites">Jogou ontem</span>`:`<span class="rest" title="Último jogo: ${fmtD(L[0])} ${L[2]?"vs":"@"} ${L[1]}">${I.rest} dia${I.rest>1?"s":""} de descanso</span>`;
+  const ir=x=>`<div class="ir${x.big?" big":""}"${x.f?` data-n="${encodeURIComponent(x.n)}" tabindex="0"`:""}>${PH(x.n,"sm")}<span class="nm"><b>${x.n}</b> <small>${[x.f?(x.f.prev?`sem jogos nesta temporada (25-26: ${fx(x.f.s.pts)} pts)`:`${fx(x.f.s.pts)} pts · ${fx(x.f.s.trb)} reb · ${fx(x.f.s.ast)} ast`):"",x.why,x.ret?"volta prev. "+x.ret:""].filter(Boolean).join(" · ")}</small></span><span class="st ${x.out?"out":"dtd"}">${x.out?"Fora":"Dúvida"}</span></div>`;
+  return`<div class="side"><div class="sh"><b class="tm">${I.tm}</b><span>${home?"em casa":"fora"}</span>${dots?`<span class="fds" title="Últimos 5 jogos (mais antigo à esquerda)">${dots}</span>`:""}${streak?`<span>${streak}</span>`:""}${rest}</div>
+   ${I.inj.length?`<div class="inj">${I.inj.map(ir).join("")}</div>`:`<div class="sh">${D.les?"Sem desfalques na lista de lesões.":""}</div>`}</div>`;
+}
+function matchInfo(g){
+  const A=teamInfo(g.a),H=teamInfo(g.h);
+  const big=[A,H].map(I=>{const b=I.inj.filter(x=>x.big);return b.length?`<b>${I.tm}</b> ${b.map(x=>`${x.out?"sem":"pode não ter"} ${x.n} (${fx(x.pts)} pts)`).join(", ")}${I.lost>0?` · ${fx(I.lost)} pts por jogo fora de quadra`:""}`:""}).filter(Boolean);
+  return(big.length?`<div class="alert">Desfalques importantes: ${big.join(" · ")}</div>`:"")+sideHtml(A,false)+sideHtml(H,true);
+}
 function renderGames(){
   const [y,m,d]=D.gamesDate.split("-");$("gdate").textContent=`${d}/${m}/${y} · horário de Brasília`;
   const teamBlock=tm=>{
-    const ps=D.cur.filter(p=>p.tm===tm);
+    const fora=new Set(((D.les&&D.les.teams&&D.les.teams[tm])||[]).filter(r=>r[3]==="Out").map(r=>nk(r[0])));
+    const ps=D.cur.filter(p=>p.tm===tm&&!fora.has(nk(p.n)));
     let rows=ps.map(p=>({p,h:hotOf(p)})).filter(x=>x.h.length).sort((a,b)=>b.h.length-a.h.length||b.p.pts-a.p.pts).slice(0,3);
     const chips=x=>x.h.map(f=>`<span class="chip" title="${f.hits} de ${f.n} jogos com ${STAT[f.si].nome} acima da média (${fx(f.avg)}); média recente ${fx(f.l10)}">${STAT[f.si].l} ${f.hits}/${f.n}</span>`).join("");
     if(!rows.length){const top=[...ps].filter(p=>p.g>=3).sort((a,b)=>b.pts-a.pts)[0];return`<div class="empty">${TEAMS[tm]}: ninguém em alta${top?` · destaque: <span class="hp-row" style="display:inline" data-n="${encodeURIComponent(top.n)}">${top.n} (${fx(top.pts)} pts)</span>`:""}</div>`}
@@ -477,6 +528,8 @@ function renderGames(){
   const nx=new Date(Date.UTC(+y,+m-1,+d+1)),next=`${String(nx.getUTCDate()).padStart(2,"0")}/${String(nx.getUTCMonth()+1).padStart(2,"0")}`;
   if(!D.games.length){$("games").innerHTML=`<p class="empty">Não há jogos da NBA marcados para hoje.</p>`;return}
   $("games").innerHTML=D.games.map(g=>`<div class="game"><div class="gh"><span class="mt">${g.a} <small>${g.ar}</small> @ ${g.h} <small>${g.hr}</small></span><span class="time">${g.t}${/^0[0-5]/.test(g.t)?` (${next})`:""}</span></div>
+    ${matchInfo(g)}
+    <div class="sh" style="border-top:1px solid var(--line);padding-top:8px;font-size:12px;color:var(--muted)">Em alta nos últimos 10 jogos</div>
     <div class="hp">${teamBlock(g.a)}${teamBlock(g.h)}</div>${gameLine(g)}</div>`).join("");
 }
 $("games").addEventListener("click",openFrom);
