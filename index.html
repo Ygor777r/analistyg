@@ -101,6 +101,14 @@ h3.sec small{font-family:var(--body);font-size:13px;font-weight:400;color:var(--
 .hot-tabs{display:inline-flex;gap:4px}
 .hot-tabs button{font:inherit;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:999px;padding:4px 12px;cursor:pointer}
 .hot-tabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.top3{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.tg{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--accent);border-radius:14px;padding:14px 16px;display:grid;gap:8px;align-content:start;cursor:pointer;min-width:0}
+.tg:hover{border-color:var(--accent)}
+.tg .gh .mt i{font-style:normal;color:var(--accent);margin-right:4px}
+.tg ul{margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.tg ul b{color:var(--ink)}
+.tg .stars{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px}
+.game{scroll-margin-top:12px}
 .hotlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
 .hot{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:6px;cursor:pointer;min-width:0}
 .hot:hover{border-color:var(--accent)}
@@ -157,6 +165,11 @@ svg.spark{width:100%;height:38px;display:block}
       <button type="button" data-v="prev" aria-pressed="false">2025-26</button>
     </div>
   </header>
+
+  <section aria-label="Melhores jogos do dia" id="top3sec" style="display:grid;gap:12px">
+    <h3 class="sec">Melhores jogos do dia <small>pela campanha, equilíbrio, fase recente e craques em quadra</small></h3>
+    <div class="top3" id="top3"></div>
+  </section>
 
   <section aria-label="Jogos de hoje" style="display:grid;gap:12px">
     <h3 class="sec">Jogos de hoje <small id="gdate"></small></h3>
@@ -349,7 +362,7 @@ const addTs=s=>{if(!s)return s;const den=2*(s.fga+0.44*s.fta);s.ts=den>0?s.pts/d
 Promise.all([fetch("data.json").then(r=>r.json()),window.SHP,fetch("lesoes.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,,les])=>{
   d.les=les;d.cur.forEach(p=>{addTs(p);if(p.l10)addTs(p.l10)});d.prev.forEach(addTs);D=d;
   if(d.updated){const[a,b,c]=d.updated.split("-");$("upd").textContent=`${c}/${b}/${a}`;HINTS.cur=`Médias da temporada atual, até ${c}/${b}/${a}.`}
-  setView("cur");renderGames();renderToday();renderHot();renderTeams();
+  setView("cur");renderTop3();renderGames();renderToday();renderHot();renderTeams();
 }).catch(()=>{$("count").textContent="Não foi possível carregar os dados. Recarregue a página."});
 
 function rows(){ // devolve [{p, s(stats do período), base(stats da temporada p/ comparar)}]
@@ -461,6 +474,28 @@ function renderHot(){
    <div class="top2"><span class="big">${fx(f.l10)} <span class="sm">${st.l} últ. ${f.n}</span></span><span class="chip">${f.hits}/${f.n} ≥ média</span></div>
    ${spark(f)}<div class="sm">Média da temporada: ${fx(f.avg)} ${st.nome} · linha tracejada</div></div>`).join("")||`<p class="empty">Ninguém cumpre o critério agora.</p>`;
 }
+/* ---- Melhores jogos: nota 0-100 = campanha 45 + equilíbrio 25 + fase (últ. 10) 15 + craques disponíveis (20+ pts) 15 ---- */
+function gameScore(g){
+  const pct=r=>{const[w,l]=(r||"").split("-").map(Number);return w+l>0?w/(w+l):.5};
+  const side=(tm,rec)=>{const I=teamInfo(tm),T=D.teams&&D.teams[tm],L=(T&&T.last)||[],w=L.filter(x=>x[3]).length;
+    const out=new Set(I.inj.filter(x=>x.out).map(x=>nk(x.raw)));
+    return{tm,rec,p:pct(rec),w,n:L.length,f:L.length?w/L.length:.5,stars:D.cur.filter(p=>p.tm===tm&&p.g>=3&&p.pts>=20&&!out.has(nk(p.n))).sort((a,b)=>b.pts-a.pts)}};
+  const A=side(g.a,g.ar),H=side(g.h,g.hr),stars=[...A.stars,...H.stars].sort((a,b)=>b.pts-a.pts);
+  return{g,A,H,stars,score:45*(A.p+H.p)/2+25*(1-Math.abs(A.p-H.p))+15*(A.f+H.f)/2+15*Math.min(stars.length,4)/4};
+}
+function renderTop3(){
+  $("top3sec").hidden=D.games.length<4;$("top3sec").style.display=D.games.length<4?"none":"grid";if(D.games.length<4)return;
+  const pc=v=>Math.round(v*100)+"%";
+  $("top3").innerHTML=D.games.map(gameScore).sort((a,b)=>b.score-a.score).slice(0,3).map((x,i)=>{const{g,A,H}=x;
+    return`<div class="tg" tabindex="0" data-g="g-${g.a}-${g.h}"><div class="gh"><span class="mt"><i>${i+1}º</i>${g.a} <small>${g.ar}</small> @ ${g.h} <small>${g.hr}</small></span><span class="time">${g.t}</span></div>
+    <div class="sm" style="font-size:12.5px;color:var(--muted)">${TEAMS[g.a]} x ${TEAMS[g.h]} · nota <b style="color:var(--accent)">${Math.round(x.score)}</b></div>
+    <ul><li>Vitórias na temporada: <b>${g.a} ${pc(A.p)}</b> · <b>${g.h} ${pc(H.p)}</b></li><li>Últimos 10: <b>${g.a} ${A.w}-${A.n-A.w}</b> · <b>${g.h} ${H.w}-${H.n-H.w}</b></li></ul>
+    ${x.stars.length?`<div class="stars">${x.stars.slice(0,4).map(p=>`<span>${PH(p.n,"sm")} ${p.n} <b>${fx(p.pts)}</b></span>`).join("")}</div>`:""}</div>`}).join("");
+}
+const goGame=e=>{const el=e.target.closest("[data-g]"),t=el&&$(el.dataset.g);if(t)t.scrollIntoView({behavior:"smooth",block:"start"})};
+$("top3").addEventListener("click",goGame);
+$("top3").addEventListener("keydown",e=>{if(e.key==="Enter")goGame(e)});
+
 /* ---- Destaques de hoje: joga hoje + em alta nos pontos + minutagem alta; quem está fora por lesão não entra ---- */
 const MIN_ALTA=30;
 function renderToday(){
@@ -545,7 +580,7 @@ function renderGames(){
   };
   const nx=new Date(Date.UTC(+y,+m-1,+d+1)),next=`${String(nx.getUTCDate()).padStart(2,"0")}/${String(nx.getUTCMonth()+1).padStart(2,"0")}`;
   if(!D.games.length){$("games").innerHTML=`<p class="empty">Não há jogos da NBA marcados para hoje.</p>`;return}
-  $("games").innerHTML=D.games.map(g=>`<div class="game"><div class="gh"><span class="mt">${g.a} <small>${g.ar}</small> @ ${g.h} <small>${g.hr}</small></span><span class="time">${g.t}${/^0[0-5]/.test(g.t)?` (${next})`:""}</span></div>
+  $("games").innerHTML=D.games.map(g=>`<div class="game" id="g-${g.a}-${g.h}"><div class="gh"><span class="mt">${g.a} <small>${g.ar}</small> @ ${g.h} <small>${g.hr}</small></span><span class="time">${g.t}${/^0[0-5]/.test(g.t)?` (${next})`:""}</span></div>
     ${matchInfo(g)}
     <div class="sh" style="border-top:1px solid var(--line);padding-top:8px;font-size:12px;color:var(--muted)">Em alta nos últimos 10 jogos</div>
     <div class="hp">${teamBlock(g.a)}${teamBlock(g.h)}</div>${gameLine(g)}</div>`).join("");
