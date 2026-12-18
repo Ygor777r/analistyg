@@ -163,6 +163,11 @@ svg.spark{width:100%;height:38px;display:block}
     <div class="games" id="games"></div>
   </section>
 
+  <section aria-label="Destaques de hoje" style="display:grid;gap:12px">
+    <h3 class="sec">Destaques de hoje <small>jogam hoje, em alta nos pontos e com 30+ minutos por jogo nos últimos 10</small></h3>
+    <div class="hotlist" id="todaylist"></div>
+  </section>
+
   <section aria-label="Jogadores em alta" style="display:grid;gap:12px">
     <h3 class="sec">Em alta <small>bateram a própria média em pelo menos 7 dos últimos 10 jogos</small></h3>
     <div class="hot-tabs" role="group" aria-label="Estatística">
@@ -344,7 +349,7 @@ const addTs=s=>{if(!s)return s;const den=2*(s.fga+0.44*s.fta);s.ts=den>0?s.pts/d
 Promise.all([fetch("data.json").then(r=>r.json()),window.SHP,fetch("lesoes.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,,les])=>{
   d.les=les;d.cur.forEach(p=>{addTs(p);if(p.l10)addTs(p.l10)});d.prev.forEach(addTs);D=d;
   if(d.updated){const[a,b,c]=d.updated.split("-");$("upd").textContent=`${c}/${b}/${a}`;HINTS.cur=`Médias da temporada atual, até ${c}/${b}/${a}.`}
-  setView("cur");renderGames();renderHot();renderTeams();
+  setView("cur");renderGames();renderToday();renderHot();renderTeams();
 }).catch(()=>{$("count").textContent="Não foi possível carregar os dados. Recarregue a página."});
 
 function rows(){ // devolve [{p, s(stats do período), base(stats da temporada p/ comparar)}]
@@ -456,6 +461,19 @@ function renderHot(){
    <div class="top2"><span class="big">${fx(f.l10)} <span class="sm">${st.l} últ. ${f.n}</span></span><span class="chip">${f.hits}/${f.n} ≥ média</span></div>
    ${spark(f)}<div class="sm">Média da temporada: ${fx(f.avg)} ${st.nome} · linha tracejada</div></div>`).join("")||`<p class="empty">Ninguém cumpre o critério agora.</p>`;
 }
+/* ---- Destaques de hoje: joga hoje + em alta nos pontos + minutagem alta; quem está fora por lesão não entra ---- */
+const MIN_ALTA=30;
+function renderToday(){
+  const jogo={};D.games.forEach(g=>{jogo[g.a]=[g,"@ "+g.h];jogo[g.h]=[g,"vs "+g.a]});
+  const st=(p)=>{const r=((D.les&&D.les.teams&&D.les.teams[p.tm])||[]).find(r=>nk(r[0])===nk(p.n));return r?r[3]:""};
+  const list=D.cur.filter(p=>jogo[p.tm]&&st(p)!=="Out").map(p=>form(p,5)).filter(f=>f&&f.hot)
+    .map(f=>({...f,min:f.L.reduce((a,r)=>a+r[4],0)/f.L.length})).filter(f=>f.min>=MIN_ALTA).sort((a,b)=>b.l10-a.l10);
+  $("todaylist").innerHTML=list.map(f=>{const[g,adv]=jogo[f.p.tm];return`<div class="hot" tabindex="0" data-n="${encodeURIComponent(f.p.n)}"><div class="top2"><span class="pw" style="min-width:0">${PH(f.p.n,"sm")}<b>${f.p.n}</b></span><span class="sm" style="white-space:nowrap">${f.p.tm} ${adv} · ${g.t}</span></div>
+   <div class="top2"><span class="big">${fx(f.l10)} <span class="sm">PTS</span> · ${fx(f.min)} <span class="sm">MIN</span></span><span class="chip">${f.hits}/${f.n} ≥ média</span></div>
+   ${spark(f)}<div class="top2"><span class="sm">Temporada: ${fx(f.avg)} pts · ${fx(f.p.mp)} min</span>${st(f.p)?'<span class="st dtd">Dúvida</span>':""}</div></div>`}).join("")||`<p class="empty">${D.games.length?"Nenhum jogador de hoje cumpre os critérios.":"Não há jogos da NBA marcados para hoje."}</p>`;
+}
+$("todaylist").addEventListener("click",openFrom);
+$("todaylist").addEventListener("keydown",e=>{if(e.key==="Enter")openFrom(e)});
 document.querySelector(".hot-tabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;hotStat=+b.dataset.s;document.querySelectorAll(".hot-tabs button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderHot()});
 $("hotlist").addEventListener("click",openFrom);
 $("hotlist").addEventListener("keydown",e=>{if(e.key==="Enter")openFrom(e)});
