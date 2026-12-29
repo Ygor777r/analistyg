@@ -109,6 +109,13 @@ h3.sec small{font-family:var(--body);font-size:13px;font-weight:400;color:var(--
 .tg ul b{color:var(--ink)}
 .tg .stars{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12.5px}
 .game{scroll-margin-top:12px}
+.freq{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start}
+.fq{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;display:grid;gap:12px;min-width:0}
+.fq h4{font-family:var(--head);font-size:1rem;margin:0}.fq.up h4{color:var(--up)}.fq.down h4{color:var(--down)}
+.fq .grp{display:grid;gap:6px;border-top:1px solid var(--line);padding-top:10px}
+.fq .grp>b{font-family:var(--head)}.fq .grp>b small{font-family:var(--body);font-weight:400;color:var(--muted)}
+.fq .v{flex:none;font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+.fq .v b{color:var(--ink);font-size:13px}
 .hotlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
 .hot{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:6px;cursor:pointer;min-width:0}
 .hot:hover{border-color:var(--accent)}
@@ -189,6 +196,19 @@ svg.spark{width:100%;height:38px;display:block}
       <button type="button" data-s="7" aria-pressed="false">Assistências</button>
     </div>
     <div class="hotlist" id="hotlist"></div>
+  </section>
+
+  <section aria-label="Acima e abaixo da média" style="display:grid;gap:12px">
+    <h3 class="sec">Acima e abaixo da média <small>em quantos dos últimos 10 jogos o jogador fez a própria média da temporada ou mais</small></h3>
+    <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center">
+      <div class="hot-tabs" id="fqtabs" role="group" aria-label="Estatística da frequência">
+        <button type="button" data-s="5" aria-pressed="true">Pontos</button>
+        <button type="button" data-s="6" aria-pressed="false">Rebotes</button>
+        <button type="button" data-s="7" aria-pressed="false">Assistências</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="fqhoje"> Só quem joga hoje</label>
+    </div>
+    <div class="freq" id="freq"></div>
   </section>
 
   <section aria-label="Pontos por time" style="display:grid;gap:12px">
@@ -279,7 +299,7 @@ const addTs=s=>{if(!s)return s;const den=2*(s.fga+0.44*s.fta);s.ts=den>0?s.pts/d
 Promise.all([fetch("data.json").then(r=>r.json()),window.SHP,fetch("lesoes.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([d,,les])=>{
   d.les=les;d.cur.forEach(p=>{addTs(p);if(p.l10)addTs(p.l10)});d.prev.forEach(addTs);D=d;
   if(d.updated){const[a,b,c]=d.updated.split("-");$("upd").textContent=`${c}/${b}/${a}`;HINTS.cur=`Médias da temporada atual, até ${c}/${b}/${a}.`}
-  setView("cur");renderTop3();renderGames();renderToday();renderHot();renderTeams();
+  setView("cur");renderTop3();renderGames();renderToday();renderHot();renderFreq();renderTeams();
 }).catch(()=>{$("count").textContent="Não foi possível carregar os dados. Recarregue a página."});
 
 function rows(){ // devolve [{p, s(stats do período), base(stats da temporada p/ comparar)}]
@@ -391,6 +411,21 @@ function renderHot(){
    <div class="top2"><span class="big">${fx(f.l10)} <span class="sm">${st.l} últ. ${f.n}</span></span><span class="chip">${f.hits}/${f.n} ≥ média</span></div>
    ${spark(f)}<div class="sm">Média da temporada: ${fx(f.avg)} ${st.nome} · linha tracejada</div></div>`).join("")||`<p class="empty">Ninguém cumpre o critério agora.</p>`;
 }
+/* ---- Acima e abaixo da média: só jogadores com 10 jogos no registro ---- */
+let fqStat=5;
+function renderFreq(){
+  const st=STAT[fqStat],so=$("fqhoje").checked,jogo={};D.games.forEach(g=>{jogo[g.a]="@ "+g.h;jogo[g.h]="vs "+g.a});
+  const fora=p=>((D.les&&D.les.teams&&D.les.teams[p.tm])||[]).some(r=>r[3]==="Out"&&nk(r[0])===nk(p.n));
+  const all=D.cur.filter(p=>!so||(jogo[p.tm]&&!fora(p))).map(p=>form(p,fqStat)).filter(f=>f&&f.n===10);
+  const row=f=>`<div class="hp-row" tabindex="0" data-n="${encodeURIComponent(f.p.n)}"><span class="who">${PH(f.p.n,"sm")} ${f.p.n} <small>${f.p.tm}${jogo[f.p.tm]?" · hoje "+jogo[f.p.tm]:""}</small></span>${fora(f.p)?'<span class="st out">Fora</span>':""}<span class="v" title="Média dos últimos 10 jogos · média da temporada"><b>${fx(f.l10)}</b> · temp. ${fx(f.avg)}</span></div>`;
+  const grp=(n,dir)=>{const l=all.filter(f=>f.hits===n).sort((a,b)=>dir*((b.l10-b.avg)/b.avg-(a.l10-a.avg)/a.avg));return`<div class="grp"><b>${n}/10 <small>${l.length?l.length+" jogador"+(l.length>1?"es":""):"ninguém agora"}</small></b>${l.map(row).join("")}</div>`};
+  $("freq").innerHTML=`<div class="fq up"><h4>Acima da média em ${st.nome}</h4>${[10,9,8].map(n=>grp(n,1)).join("")}</div><div class="fq down"><h4>Abaixo da média em ${st.nome}</h4>${[0,1,2].map(n=>grp(n,-1)).join("")}</div>`;
+}
+$("fqtabs").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;fqStat=+b.dataset.s;$("fqtabs").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderFreq()});
+$("fqhoje").addEventListener("change",renderFreq);
+$("freq").addEventListener("click",openFrom);
+$("freq").addEventListener("keydown",e=>{if(e.key==="Enter")openFrom(e)});
+
 /* ---- Melhores jogos: nota 0-100 = campanha 45 + equilíbrio 25 + fase (últ. 10) 15 + craques disponíveis (20+ pts) 15 ---- */
 function gameScore(g){
   const pct=r=>{const[w,l]=(r||"").split("-").map(Number);return w+l>0?w/(w+l):.5};
